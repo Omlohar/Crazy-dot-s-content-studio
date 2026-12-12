@@ -48,6 +48,8 @@ interface SavedItem {
 export default function App() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState<boolean>(false);
+  const [authLoading, setAuthLoading] = useState<boolean>(false);
+  const [authError, setAuthError] = useState<{ code: string; message: string; hint: string } | null>(null);
   const [selectedImageData, setSelectedImageData] = useState<string | null>(null);
   const [selectedMimeType, setSelectedMimeType] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -158,8 +160,17 @@ ${captionText}`;
   useEffect(() => {
     if (!authReady) return;
     if (currentUser) {
-      fetchUserHistory(currentUser.uid);
-      fetchUserPreferences(currentUser.uid);
+      fetchUserHistory(currentUser.uid).catch((err) => {
+        console.error('History load failed:', err);
+        setAuthError({
+          code: 'firestore/history-read',
+          message: err?.message || 'Firestore read failed',
+          hint: 'लॉगिन के बाद क्लाउड हिस्ट्री लोड करने में समस्या आई, लेकिन आप बिना रुके कंटैंट जनरेट कर सकते हैं।',
+        });
+      });
+      fetchUserPreferences(currentUser.uid).catch((err) => {
+        console.error('Preferences load failed:', err);
+      });
     } else {
       const saved = localStorage.getItem('crazy_dots_history');
       if (saved) {
@@ -174,19 +185,93 @@ ${captionText}`;
     }
   }, [authReady, currentUser?.uid]);
 
+  const getFriendlyAuthError = (err: any) => {
+    const code = String(err?.code || '');
+    const rawMessage = String(err?.message || 'Unknown Firebase Auth error');
+    const host = typeof window !== 'undefined' ? window.location.hostname : '';
+
+    if (code === 'auth/popup-blocked') {
+      return {
+        code,
+        message: rawMessage,
+        hint: 'ब्राउज़र ने Google लॉगिन पॉपअप को ब्लॉक कर दिया है। कृपया Pop-up Allow करें या नीचे "नए टैब में खोलकर Login करें" बटन दबाएं।',
+      };
+    }
+    if (code === 'auth/popup-closed-by-user') {
+      return {
+        code,
+        message: rawMessage,
+        hint: 'लॉगिन पॉपअप पूरा होने से पहले बंद हो गया। कृपया दोबारा प्रयास करें या नए टैब में खोलकर लॉगिन करें।',
+      };
+    }
+    if (code === 'auth/cancelled-popup-request') {
+      return {
+        code,
+        message: rawMessage,
+        hint: 'पहले से एक लॉगिन प्रक्रिया चल रही थी। कृपया एक बार दोबारा "Google Login" दबाएं।',
+      };
+    }
+    if (code === 'auth/unauthorized-domain') {
+      return {
+        code,
+        message: rawMessage,
+        hint: `यह डोमेन (${host}) Firebase Authorized Domains में जुड़ा नहीं है। कृपया नीचे से डोमेन कॉपी करके Firebase Console > Authentication > Settings > Authorized domains में जोड़ें।`,
+      };
+    }
+    if (code === 'auth/operation-not-allowed') {
+      return {
+        code,
+        message: rawMessage,
+        hint: 'Firebase Console में Google Sign-In चालू नहीं है। कृपया Authentication > Sign-in method में Google को Enable करें।',
+      };
+    }
+    if (
+      code === 'auth/operation-not-supported-in-this-environment' ||
+      rawMessage.toLowerCase().includes('disallowed_useragent') ||
+      rawMessage.toLowerCase().includes('web-storage')
+    ) {
+      return {
+        code: code || 'auth/unsupported-webview',
+        message: rawMessage,
+        hint: 'इस इन-ऐप ब्राउज़र/एम्बेडेड विंडो में Google Login समर्थित नहीं है। कृपया नीचे "नए टैब में खोलकर Login करें" पर क्लिक करें (Chrome में खोलें)।',
+      };
+    }
+    if (code === 'auth/network-request-failed') {
+      return {
+        code,
+        message: rawMessage,
+        hint: 'इंटरनेट कनेक्शन या नेटवर्क की वजह से Firebase से संपर्क नहीं हो सका। कृपया नेटवर्क जांचकर दोबारा प्रयास करें।',
+      };
+    }
+    return {
+      code: code || 'auth/error',
+      message: rawMessage,
+      hint: 'Google लॉगिन में समस्या आ रही है। अगर आप मोबाइल ऐप या प्रीव्यू विंडो के अंदर हैं, तो नीचे "नए टैब में खोलकर Login करें" बटन आज़माएं।',
+    };
+  };
+
   const handleGoogleLogin = async () => {
+    if (authLoading) return;
+    setAuthLoading(true);
+    setAuthError(null);
     try {
       await signInWithPopup(auth, googleProvider);
+      setAuthError(null);
       showToast('Firebase से सफलतापूर्वक लॉगिन हो गया!', 'success');
     } catch (err: any) {
-      console.error(err);
-      showToast('लॉगिन करने में विफल: ' + (err.message || ''), 'error');
+      console.error('Firebase Login Error:', err);
+      const parsed = getFriendlyAuthError(err);
+      setAuthError(parsed);
+      showToast(`लॉगिन एरर (${parsed.code}): ${parsed.hint}`, 'error');
+    } finally {
+      setAuthLoading(false);
     }
   };
 
   const handleLogout = async () => {
     try {
       await signOut(auth);
+      setAuthError(null);
       showToast('लॉग आउट हो गए', 'info');
       setHistory([]);
     } catch (err: any) {
@@ -615,10 +700,15 @@ ${captionText}`;
             ) : (
               <button 
                 onClick={handleGoogleLogin}
-                className="px-3.5 py-2 bg-gradient-to-r from-amber-600 to-pink-600 hover:opacity-95 text-white text-xs rounded-xl font-bold transition flex items-center gap-2 shadow"
+                disabled={authLoading}
+                className="px-3.5 py-2 bg-gradient-to-r from-amber-600 to-pink-600 hover:opacity-95 disabled:opacity-60 text-white text-xs rounded-xl font-bold transition flex items-center gap-2 shadow cursor-pointer"
               >
-                <LogIn className="w-4 h-4" />
-                <span>Google Login</span>
+                {authLoading ? (
+                  <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent" />
+                ) : (
+                  <LogIn className="w-4 h-4" />
+                )}
+                <span>{authLoading ? 'Logging in...' : 'Google Login'}</span>
               </button>
             )}
           </div>
@@ -627,6 +717,57 @@ ${captionText}`;
 
       {/* Main Container */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-grow w-full">
+        {authError && (
+          <div className="mb-6 bg-red-950/70 border border-red-700/60 rounded-2xl p-4 sm:p-5 shadow-xl">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <AlertCircle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
+                <div className="space-y-2 text-xs">
+                  <div>
+                    <p className="font-bold text-red-200 text-sm">Firebase लॉगिन समस्या ({authError.code})</p>
+                    <p className="text-red-100/90 mt-1 leading-relaxed">{authError.hint}</p>
+                    <p className="text-[11px] text-red-300/70 mt-1 break-all font-mono">{authError.message}</p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={handleGoogleLogin}
+                      disabled={authLoading}
+                      className="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-lg transition flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <RotateCw className="w-3.5 h-3.5" /> दोबारा Login करें
+                    </button>
+                    <a
+                      href={typeof window !== 'undefined' ? window.location.href : '/'}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 font-semibold rounded-lg transition flex items-center gap-1.5"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5 text-amber-400" /> नए टैब में खोलकर Login करें
+                    </a>
+                    {authError.code === 'auth/unauthorized-domain' && typeof window !== 'undefined' && (
+                      <button
+                        type="button"
+                        onClick={() => copyToClipboard(window.location.hostname, 'Domain Name')}
+                        className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-indigo-500/40 font-semibold rounded-lg transition flex items-center gap-1.5"
+                      >
+                        <Copy className="w-3.5 h-3.5" /> Domain कॉपी करें ({window.location.hostname})
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAuthError(null)}
+                className="text-red-300 hover:text-white p-1 rounded-lg"
+                title="बंद करें"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           
           {/* Left Column: Controls & Input Form */}
