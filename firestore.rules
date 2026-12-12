@@ -1,0 +1,122 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny Catch-All)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened Global Helpers
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && isEmailVerified() && request.auth.uid == userId;
+    }
+
+    function isValidContentPayload(c) {
+      return c is map
+        && c.keys().hasAll(['script', 'caption', 'hashtags', 'thumbnailIdea'])
+        && c.keys().hasOnly(['totalDurationLabel', 'visualStyleLock', 'parts', 'script', 'caption', 'hashtags', 'thumbnailIdea'])
+        && c.script is string && c.script.size() <= 30000
+        && c.caption is string && c.caption.size() <= 10000
+        && c.hashtags is string && c.hashtags.size() <= 5000
+        && c.thumbnailIdea is string && c.thumbnailIdea.size() <= 10000
+        && (!('totalDurationLabel' in c) || (c.totalDurationLabel is string && c.totalDurationLabel.size() <= 200))
+        && (!('visualStyleLock' in c) || (c.visualStyleLock is string && c.visualStyleLock.size() <= 3000))
+        && (!('parts' in c) || (
+          c.parts is list
+          && c.parts.size() <= 12
+          && (c.parts.size() == 0 || (
+            c.parts[0] is map
+            && c.parts[0].keys().hasAll(['partNumber', 'timeRange', 'spokenScript', 'visualPrompt'])
+            && c.parts[0].keys().hasOnly(['partNumber', 'timeRange', 'spokenScript', 'visualPrompt'])
+            && c.parts[0].partNumber is int
+            && c.parts[0].timeRange is string && c.parts[0].timeRange.size() <= 100
+            && c.parts[0].spokenScript is string && c.parts[0].spokenScript.size() <= 3000
+            && c.parts[0].visualPrompt is string && c.parts[0].visualPrompt.size() <= 5000
+          ))
+        ));
+    }
+
+    function isValidHistoryItem(data) {
+      return data.keys().hasAll(['userId', 'prompt', 'tone', 'platform', 'language', 'content', 'timestamp'])
+        && data.keys().hasOnly(['userId', 'prompt', 'tone', 'platform', 'language', 'scriptMode', 'content', 'timestamp'])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.prompt is string && data.prompt.size() >= 1 && data.prompt.size() <= 2000
+        && data.tone is string && data.tone.size() >= 1 && data.tone.size() <= 100
+        && data.platform is string && data.platform.size() >= 1 && data.platform.size() <= 100
+        && data.language is string && data.language.size() >= 1 && data.language.size() <= 100
+        && (!('scriptMode' in data) || (data.scriptMode is string && data.scriptMode in ['10s-parts', '8s-parts', 'single-8s']))
+        && isValidContentPayload(data.content)
+        && data.timestamp is timestamp;
+    }
+
+    function isValidUserPreferences(data, userId) {
+      return data.keys().hasAll(['userId', 'notebookUrl', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'notebookUrl', 'defaultPlatform', 'defaultTone', 'defaultLanguage', 'defaultScriptMode', 'updatedAt'])
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && data.notebookUrl is string
+        && data.notebookUrl.size() >= 10
+        && data.notebookUrl.size() <= 500
+        && data.notebookUrl.matches('^https://.*$')
+        && (!('defaultPlatform' in data) || (data.defaultPlatform is string && data.defaultPlatform.size() <= 100))
+        && (!('defaultTone' in data) || (data.defaultTone is string && data.defaultTone.size() <= 100))
+        && (!('defaultLanguage' in data) || (data.defaultLanguage is string && data.defaultLanguage.size() <= 100))
+        && (!('defaultScriptMode' in data) || (data.defaultScriptMode is string && data.defaultScriptMode in ['10s-parts', '8s-parts', 'single-8s']))
+        && data.updatedAt is timestamp;
+    }
+
+    // User's Generated Content History
+    match /content_history/{historyId} {
+      allow get: if isSignedIn() && isEmailVerified() && isValidId(historyId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && isEmailVerified() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isEmailVerified() && isValidId(historyId)
+        && isValidHistoryItem(incoming())
+        && incoming().timestamp == request.time;
+      allow update: if isSignedIn() && isEmailVerified() && isValidId(historyId)
+        && existing().userId == request.auth.uid
+        && isValidHistoryItem(incoming())
+        && incoming().userId == existing().userId
+        && incoming().timestamp == existing().timestamp
+        && incoming().diff(existing()).affectedKeys().hasOnly(['prompt', 'content']);
+      allow delete: if isSignedIn() && isEmailVerified() && isValidId(historyId) && existing().userId == request.auth.uid;
+    }
+
+    // Per-User Synced Preferences (NotebookLM link + default studio options)
+    match /user_preferences/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId) && isOwner(userId)
+        && isValidUserPreferences(incoming(), userId)
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isOwner(userId)
+        && isValidUserPreferences(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['notebookUrl', 'defaultPlatform', 'defaultTone', 'defaultLanguage', 'defaultScriptMode', 'updatedAt']);
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+  }
+}

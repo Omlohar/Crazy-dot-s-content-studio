@@ -1,0 +1,6 @@
+{
+  "name": "crazy dot's - Content Studio",
+  "description": "AI-powered Script, Caption & Hashtag Generator for content creators, created by Pankaj Lohar (X Digital Solution)",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

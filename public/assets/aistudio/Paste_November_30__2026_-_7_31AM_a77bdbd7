@@ -1,0 +1,731 @@
+```html
+<!DOCTYPE html>
+<html lang="hi" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>crazy dot's - Content Studio | AI Script, Caption & Hashtag Generator</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#f0fdf4',
+                            500: '#22c55e',
+                            600: '#16a34a',
+                            700: '#15803d',
+                            accent: '#8b5cf6',
+                            pink: '#ec4899',
+                            darkBg: '#0f172a',
+                            cardBg: '#1e293b'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- FontAwesome Icons CDN -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0b0f19;
+            color: #f8fafc;
+        }
+        .gradient-text {
+            background: linear-gradient(135deg, #f59e0b 0%, #ec4899 50%, #8b5cf6 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .gradient-btn {
+            background: linear-gradient(135deg, #d97706 0%, #ec4899 50%, #8b5cf6 100%);
+            transition: all 0.3s ease;
+        }
+        .gradient-btn:hover {
+            opacity: 0.95;
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px -5px rgba(236, 72, 153, 0.4);
+        }
+        .glass-panel {
+            background: rgba(17, 24, 39, 0.75);
+            backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.6);
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between custom-scrollbar">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Header Section -->
+    <header class="border-b border-slate-800 bg-slate-900/90 sticky top-0 z-40 backdrop-blur-md">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="h-10 w-10 rounded-xl gradient-btn flex items-center justify-center text-white font-black text-xl shadow-lg">
+                    C
+                </div>
+                <div>
+                    <h1 class="text-xl sm:text-2xl font-black tracking-tight flex items-center gap-2">
+                        <span>crazy dot's</span>
+                        <span class="text-xs px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30 font-bold">Content Studio</span>
+                    </h1>
+                    <p class="text-xs text-slate-400">Created by <span class="text-amber-400 font-semibold">Pankaj Lohar</span> (X Digital Solution)</p>
+                </div>
+            </div>
+
+            <!-- API Key Controls -->
+            <div class="flex items-center gap-3 w-full sm:w-auto">
+                <div class="relative w-full sm:w-64">
+                    <input type="password" id="api-key-input" placeholder="Enter Gemini API Key (Optional)" 
+                        class="w-full bg-slate-800 text-slate-200 placeholder-slate-500 text-xs rounded-xl px-3 py-2.5 border border-slate-700 focus:outline-none focus:border-amber-500 pr-9">
+                    <button id="toggle-key-visibility" class="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-200">
+                        <i class="fa-regular fa-eye text-xs"></i>
+                    </button>
+                </div>
+                <button id="save-key-btn" title="Save Key locally" class="bg-slate-800 hover:bg-slate-700 text-amber-400 p-2.5 rounded-xl border border-slate-700 transition">
+                    <i class="fa-solid fa-floppy-disk text-xs"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-grow w-full">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            
+            <!-- Left Column: Controls & Input Form -->
+            <div class="lg:col-span-5 space-y-6">
+                
+                <!-- Card: Image & Prompt Input -->
+                <div class="glass-panel rounded-2xl p-5 sm:p-6 shadow-xl">
+                    <h2 class="text-lg font-bold text-slate-100 mb-4 flex items-center gap-2">
+                        <i class="fa-solid fa-camera text-amber-400"></i>
+                        <span>1. फोटो या Prompt डालें</span>
+                    </h2>
+
+                    <!-- Image Dropzone / Upload Box -->
+                    <div id="dropzone" class="border-2 border-dashed border-slate-700 hover:border-amber-500 rounded-xl p-6 text-center transition cursor-pointer bg-slate-900/50 relative group overflow-hidden min-h-[190px] flex flex-col items-center justify-center">
+                        
+                        <input type="file" id="image-input" accept="image/*" class="hidden">
+                        <input type="file" id="camera-input" accept="image/*" capture="environment" class="hidden">
+
+                        <!-- Empty State UI -->
+                        <div id="upload-placeholder" class="space-y-3">
+                            <div class="w-14 h-14 mx-auto rounded-full bg-slate-800 group-hover:bg-amber-950/40 flex items-center justify-center text-slate-400 group-hover:text-amber-400 transition">
+                                <i class="fa-solid fa-cloud-arrow-up text-xl"></i>
+                            </div>
+                            <div>
+                                <p class="text-sm font-medium text-slate-200">फोटो यहाँ अपलोड करें या कैमरा चालू करें</p>
+                                <p class="text-xs text-slate-400 mt-1">PNG, JPG, WEBP (Max 5MB)</p>
+                            </div>
+                            <div class="flex items-center justify-center gap-3 pt-2">
+                                <button type="button" id="browse-btn" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs rounded-lg border border-slate-700 transition">
+                                    <i class="fa-solid fa-folder-open mr-1 text-amber-400"></i> Gallery
+                                </button>
+                                <button type="button" id="camera-btn" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-pink-400 text-xs rounded-lg border border-slate-700 transition">
+                                    <i class="fa-solid fa-camera mr-1"></i> Camera
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Image Preview State UI -->
+                        <div id="preview-container" class="hidden relative w-full h-full flex flex-col items-center">
+                            <img id="image-preview" src="" alt="Selected Preview" class="max-h-56 object-contain rounded-lg border border-slate-700 shadow-lg">
+                            <button id="remove-image-btn" type="button" class="mt-3 px-3 py-1.5 bg-red-500/20 hover:bg-red-500/30 text-red-400 border border-red-500/40 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition">
+                                <i class="fa-solid fa-trash-can"></i> फोटो हटाएं
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Additional Prompt Context -->
+                    <div class="mt-4">
+                        <label for="user-prompt" class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">
+                            मुख्य निर्देश (Topic / Special Offer)
+                        </label>
+                        <textarea id="user-prompt" rows="2" placeholder="उदा: 20% डिस्काउंट ऑफर, दिवाली स्पेशल पोस्ट, नए प्रोडक्ट का लॉन्च..." 
+                            class="w-full bg-slate-900/90 text-slate-200 placeholder-slate-500 text-sm rounded-xl p-3 border border-slate-700 focus:outline-none focus:border-amber-500 resize-none"></textarea>
+                    </div>
+                </div>
+
+                <!-- Card: AI Options & Settings -->
+                <div class="glass-panel rounded-2xl p-5 sm:p-6 shadow-xl space-y-5">
+                    <h2 class="text-lg font-bold text-slate-100 mb-2 flex items-center gap-2">
+                        <i class="fa-solid fa-sliders text-purple-400"></i>
+                        <span>2. कंटैंट का अंदाज चुनिए</span>
+                    </h2>
+
+                    <!-- Tone Selection -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">Tone</label>
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                            <button type="button" data-value="Viral & Energetic" class="tone-btn active px-2.5 py-2 bg-amber-600/30 border border-amber-500 text-amber-300 text-xs font-semibold rounded-xl text-center hover:border-amber-400 transition">
+                                🔥 Energetic
+                            </button>
+                            <button type="button" data-value="Informative & Professional" class="tone-btn px-2.5 py-2 bg-slate-800 border border-slate-700 text-slate-300 text-xs font-semibold rounded-xl text-center hover:border-slate-600 transition">
+                                💡 Informative
+                            </button>
+                            <button type="button" data-value="Casual & Friendly" class="tone-btn px-2.5 py-2 bg-slate-800 border border-slate-700 text-slate-300 text-xs font-semibold rounded-xl text-center hover:border-slate-600 transition">
+                                😊 Casual
+                            </button>
+                            <button type="button" data-value="Storytelling & Emotional" class="tone-btn px-2.5 py-2 bg-slate-800 border border-slate-700 text-slate-300 text-xs font-semibold rounded-xl text-center hover:border-slate-600 transition">
+                                📖 Storytelling
+                            </button>
+                            <button type="button" data-value="Funny & Humorous" class="tone-btn px-2.5 py-2 bg-slate-800 border border-slate-700 text-slate-300 text-xs font-semibold rounded-xl text-center hover:border-slate-600 transition">
+                                😂 Funny
+                            </button>
+                            <button type="button" data-value="Sales & Offer" class="tone-btn px-2.5 py-2 bg-slate-800 border border-slate-700 text-slate-300 text-xs font-semibold rounded-xl text-center hover:border-slate-600 transition">
+                                📢 Sales/Offer
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Platform Selection -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">Platform</label>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            <button type="button" data-value="Instagram Reels" class="platform-btn active px-2 py-2 bg-pink-600/30 border border-pink-500 text-pink-300 text-xs font-semibold rounded-xl text-center transition flex items-center justify-center gap-1">
+                                <i class="fa-brands fa-instagram"></i> Instagram
+                            </button>
+                            <button type="button" data-value="YouTube Shorts" class="platform-btn px-2 py-2 bg-slate-800 border border-slate-700 text-slate-300 text-xs font-semibold rounded-xl text-center transition flex items-center justify-center gap-1">
+                                <i class="fa-brands fa-youtube"></i> Shorts
+                            </button>
+                            <button type="button" data-value="Facebook Reels" class="platform-btn px-2 py-2 bg-slate-800 border border-slate-700 text-slate-300 text-xs font-semibold rounded-xl text-center transition flex items-center justify-center gap-1">
+                                <i class="fa-brands fa-facebook"></i> Facebook
+                            </button>
+                            <button type="button" data-value="General Post" class="platform-btn px-2 py-2 bg-slate-800 border border-slate-700 text-slate-300 text-xs font-semibold rounded-xl text-center transition flex items-center justify-center gap-1">
+                                <i class="fa-solid fa-share-nodes"></i> All Social
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Language Selector -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">भाषा (Language)</label>
+                        <div class="grid grid-cols-3 gap-2">
+                            <button type="button" data-value="Hinglish (Hindi written in English Script)" class="lang-btn active px-3 py-2 bg-purple-600/30 border border-purple-500 text-purple-300 text-xs font-semibold rounded-xl text-center transition">
+                                Hinglish
+                            </button>
+                            <button type="button" data-value="Hindi (शुद्ध हिंदी)" class="lang-btn px-3 py-2 bg-slate-800 border border-slate-700 text-slate-300 text-xs font-semibold rounded-xl text-center transition">
+                                Hindi (हिंदी)
+                            </button>
+                            <button type="button" data-value="English" class="lang-btn px-3 py-2 bg-slate-800 border border-slate-700 text-slate-300 text-xs font-semibold rounded-xl text-center transition">
+                                English
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Generate Button -->
+                    <button id="generate-btn" class="w-full py-3.5 rounded-xl text-white font-bold text-base gradient-btn shadow-lg flex items-center justify-center gap-2 cursor-pointer mt-2">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                        <span>AI Content जनरेट करें</span>
+                    </button>
+                </div>
+
+            </div>
+
+            <!-- Right Column: Output & Modification Tools -->
+            <div class="lg:col-span-7 space-y-6">
+                
+                <!-- Results Container -->
+                <div class="glass-panel rounded-2xl p-5 sm:p-6 shadow-xl flex flex-col justify-between min-h-[500px]">
+                    <div>
+                        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-800 mb-6">
+                            <h2 class="text-lg font-bold text-slate-100 flex items-center gap-2">
+                                <i class="fa-solid fa-pen-to-square text-amber-400"></i>
+                                <span>जनरेटेड कंटैंट (Edit & Customise)</span>
+                            </h2>
+                            <button id="copy-all-btn" class="hidden text-xs bg-slate-800 hover:bg-slate-700 text-amber-400 border border-amber-500/40 px-3 py-1.5 rounded-lg font-semibold transition flex items-center gap-1.5">
+                                <i class="fa-regular fa-copy"></i> सब कॉपी करें
+                            </button>
+                        </div>
+
+                        <!-- Initial Placeholder State -->
+                        <div id="output-placeholder" class="py-20 text-center space-y-4">
+                            <div class="w-20 h-20 mx-auto rounded-full bg-slate-900 border border-slate-800 flex items-center justify-center text-slate-600">
+                                <i class="fa-solid fa-sparkles text-3xl"></i>
+                            </div>
+                            <div class="max-w-sm mx-auto space-y-1">
+                                <h3 class="text-slate-300 font-semibold">कोई कंटैंट जनरेट नहीं हुआ है</h3>
+                                <p class="text-xs text-slate-500">बाईं ओर फोटो या टॉपिक डालें और "AI Content जनरेट करें" पर क्लिक करें।</p>
+                            </div>
+                        </div>
+
+                        <!-- Loading State -->
+                        <div id="loading-state" class="hidden py-20 text-center space-y-4">
+                            <div class="inline-block animate-spin rounded-full h-12 w-12 border-4 border-amber-400 border-t-transparent"></div>
+                            <p class="text-sm font-medium text-slate-300 animate-pulse">Gemini AI विश्लेषण कर रहा है और कंटैंट तैयार कर रहा है...</p>
+                            <p class="text-xs text-slate-500">नया अंदाज में स्क्रिप्ट, कैप्शन और हैशटैग लिखे जा रहे हैं।</p>
+                        </div>
+
+                        <!-- Results Display Area with Editable Controls -->
+                        <div id="results-area" class="hidden space-y-6">
+                            
+                            <!-- 1. Video Script Output (Editable Textarea) -->
+                            <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 relative">
+                                <div class="flex items-center justify-between mb-2">
+                                    <h3 class="text-xs font-bold text-amber-400 uppercase tracking-wider flex items-center gap-2">
+                                        <i class="fa-solid fa-video"></i> Video Script (आप बदलाव कर सकते हैं)
+                                    </h3>
+                                    <button class="copy-btn px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs rounded-lg border border-slate-700 transition flex items-center gap-1" data-target="output-script">
+                                        <i class="fa-regular fa-copy"></i> Copy
+                                    </button>
+                                </div>
+                                <textarea id="output-script" rows="6" class="w-full bg-slate-950/70 text-slate-100 text-sm rounded-lg p-3 border border-slate-800 focus:outline-none focus:border-amber-500 resize-y leading-relaxed font-normal"></textarea>
+                            </div>
+
+                            <!-- 2. Caption Output (Editable Textarea) -->
+                            <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 relative">
+                                <div class="flex items-center justify-between mb-2">
+                                    <h3 class="text-xs font-bold text-pink-400 uppercase tracking-wider flex items-center gap-2">
+                                        <i class="fa-solid fa-align-left"></i> Catchy Caption (आप बदलाव कर सकते हैं)
+                                    </h3>
+                                    <button class="copy-btn px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs rounded-lg border border-slate-700 transition flex items-center gap-1" data-target="output-caption">
+                                        <i class="fa-regular fa-copy"></i> Copy
+                                    </button>
+                                </div>
+                                <textarea id="output-caption" rows="4" class="w-full bg-slate-950/70 text-slate-100 text-sm rounded-lg p-3 border border-slate-800 focus:outline-none focus:border-pink-500 resize-y leading-relaxed"></textarea>
+                            </div>
+
+                            <!-- 3. Hashtags Output (Editable Textarea) -->
+                            <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 relative">
+                                <div class="flex items-center justify-between mb-2">
+                                    <h3 class="text-xs font-bold text-purple-400 uppercase tracking-wider flex items-center gap-2">
+                                        <i class="fa-solid fa-hashtag"></i> Viral Hashtags (आप बदलाव कर सकते हैं)
+                                    </h3>
+                                    <button class="copy-btn px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs rounded-lg border border-slate-700 transition flex items-center gap-1" data-target="output-hashtags">
+                                        <i class="fa-regular fa-copy"></i> Copy
+                                    </button>
+                                </div>
+                                <textarea id="output-hashtags" rows="3" class="w-full bg-slate-950/70 text-purple-300 text-xs font-mono rounded-lg p-3 border border-slate-800 focus:outline-none focus:border-purple-500 resize-y leading-relaxed"></textarea>
+                            </div>
+
+                        </div>
+                    </div>
+
+                    <!-- Regeneration & Custom Tweak Bar -->
+                    <div id="regeneration-panel" class="hidden border-t border-slate-800 pt-5 mt-6 space-y-4">
+                        <div class="flex items-center justify-between">
+                            <h4 class="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2">
+                                <i class="fa-solid fa-arrows-rotate text-amber-400"></i>
+                                <span>पसंद नहीं आया? दूसरा स्टाइल ट्राइ करें</span>
+                            </h4>
+                        </div>
+
+                        <!-- Quick Modification Presets -->
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" class="tweak-preset-btn px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs rounded-lg transition" data-tweak="Make it shorter, punchier, and fast-paced">
+                                ⚡ छोटा & Fast
+                            </button>
+                            <button type="button" class="tweak-preset-btn px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs rounded-lg transition" data-tweak="Make it more funny and humorous with relatable meme style jokes">
+                                😂 और मजेदार (Humorous)
+                            </button>
+                            <button type="button" class="tweak-preset-btn px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs rounded-lg transition" data-tweak="Rephrase as a strong question hook to boost user comments">
+                                ❓ Question Hook Style
+                            </button>
+                            <button type="button" class="tweak-preset-btn px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs rounded-lg transition" data-tweak="Add strong local Desi / Rajasthani swag tone">
+                                🤠 Desi Swag Touch
+                            </button>
+                        </div>
+
+                        <!-- Custom Modifier Input -->
+                        <div class="flex gap-2">
+                            <input type="text" id="custom-tweak-input" placeholder="या लिखें कि आपको क्या बदलाव चाहिए... (उदा: 'इसे और Emotional बनाओ', 'Call to Action जोड़ो')"
+                                class="w-full bg-slate-900 text-slate-200 placeholder-slate-500 text-xs rounded-xl px-3.5 py-2.5 border border-slate-700 focus:outline-none focus:border-amber-500">
+                            <button id="regenerate-btn" class="px-4 py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs rounded-xl transition flex items-center gap-1.5 whitespace-nowrap shadow-md">
+                                <i class="fa-solid fa-rotate-right"></i>
+                                <span>Re-generate</span>
+                            </button>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-800 bg-slate-900/90 py-6 mt-12 text-center text-xs text-slate-400">
+        <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div>
+                <span class="font-semibold text-slate-300">crazy dot's - Content Studio</span> &copy; 2026. All rights reserved.
+            </div>
+            <div class="font-medium text-slate-300 bg-slate-800 px-3 py-1.5 rounded-full border border-slate-700">
+                Created by <span class="gradient-text font-bold">Pankaj Lohar</span> | X Digital Solution
+            </div>
+        </div>
+    </footer>
+
+    <!-- JavaScript Logic -->
+    <script type="module">
+        import { GoogleGenAI } from 'https://esm.run/@google/genai';
+
+        // State variables
+        let selectedImageData = null;
+        let selectedMimeType = null;
+        let selectedTone = 'Viral & Energetic';
+        let selectedPlatform = 'Instagram Reels';
+        let selectedLanguage = 'Hinglish (Hindi written in English Script)';
+
+        // DOM Elements
+        const dropzone = document.getElementById('dropzone');
+        const imageInput = document.getElementById('image-input');
+        const cameraInput = document.getElementById('camera-input');
+        const browseBtn = document.getElementById('browse-btn');
+        const cameraBtn = document.getElementById('camera-btn');
+        const uploadPlaceholder = document.getElementById('upload-placeholder');
+        const previewContainer = document.getElementById('preview-container');
+        const imagePreview = document.getElementById('image-preview');
+        const removeImageBtn = document.getElementById('remove-image-btn');
+        const userPrompt = document.getElementById('user-prompt');
+        const generateBtn = document.getElementById('generate-btn');
+        const apiKeyInput = document.getElementById('api-key-input');
+        const saveKeyBtn = document.getElementById('save-key-btn');
+        const toggleKeyVisibilityBtn = document.getElementById('toggle-key-visibility');
+        
+        const outputPlaceholder = document.getElementById('output-placeholder');
+        const loadingState = document.getElementById('loading-state');
+        const resultsArea = document.getElementById('results-area');
+        const outputScript = document.getElementById('output-script');
+        const outputCaption = document.getElementById('output-caption');
+        const outputHashtags = document.getElementById('output-hashtags');
+        const copyAllBtn = document.getElementById('copy-all-btn');
+        
+        const regenerationPanel = document.getElementById('regeneration-panel');
+        const customTweakInput = document.getElementById('custom-tweak-input');
+        const regenerateBtn = document.getElementById('regenerate-btn');
+
+        // Load saved API Key if available
+        window.addEventListener('DOMContentLoaded', () => {
+            const savedKey = localStorage.getItem('gemini_api_key');
+            if (savedKey) {
+                apiKeyInput.value = savedKey;
+            }
+        });
+
+        // Toast notification system
+        function showToast(message, type = 'info') {
+            const toastContainer = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            let bgClass = 'bg-slate-800 text-slate-100 border-slate-700';
+            let iconClass = 'fa-info-circle text-blue-400';
+            
+            if (type === 'success') {
+                bgClass = 'bg-emerald-950 text-emerald-200 border-emerald-800';
+                iconClass = 'fa-circle-check text-emerald-400';
+            } else if (type === 'error') {
+                bgClass = 'bg-red-950 text-red-200 border-red-800';
+                iconClass = 'fa-circle-exclamation text-red-400';
+            }
+
+            toast.className = `px-4 py-3 rounded-xl border ${bgClass} shadow-xl flex items-center gap-3 text-xs font-medium transform transition-all duration-300 pointer-events-auto max-w-xs sm:max-w-md`;
+            toast.innerHTML = `<i class="fa-solid ${iconClass} text-base"></i> <span>${message}</span>`;
+            
+            toastContainer.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-[-10px]');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        // Save & Toggle API Key
+        saveKeyBtn.addEventListener('click', () => {
+            const key = apiKeyInput.value.trim();
+            if (key) {
+                localStorage.setItem('gemini_api_key', key);
+                showToast('API Key स्थानीय रूप से सेव हो गई है!', 'success');
+            } else {
+                localStorage.removeItem('gemini_api_key');
+                showToast('API Key हटा दी गई', 'info');
+            }
+        });
+
+        toggleKeyVisibilityBtn.addEventListener('click', () => {
+            const type = apiKeyInput.getAttribute('type') === 'password' ? 'text' : 'password';
+            apiKeyInput.setAttribute('type', type);
+            toggleKeyVisibilityBtn.innerHTML = type === 'password' ? '<i class="fa-regular fa-eye text-xs"></i>' : '<i class="fa-regular fa-eye-slash text-xs"></i>';
+        });
+
+        // Toggle Selection Buttons
+        function setupToggleGroup(selector, onSelect) {
+            const buttons = document.querySelectorAll(selector);
+            buttons.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    buttons.forEach(b => {
+                        b.classList.remove('active', 'bg-amber-600/30', 'bg-pink-600/30', 'bg-purple-600/30', 'border-amber-500', 'border-pink-500', 'border-purple-500', 'text-amber-300', 'text-pink-300', 'text-purple-300');
+                        b.classList.add('bg-slate-800', 'border-slate-700', 'text-slate-300');
+                    });
+                    
+                    const val = btn.getAttribute('data-value');
+                    btn.classList.remove('bg-slate-800', 'border-slate-700', 'text-slate-300');
+                    
+                    if (selector.includes('tone')) {
+                        btn.classList.add('active', 'bg-amber-600/30', 'border-amber-500', 'text-amber-300');
+                    } else if (selector.includes('platform')) {
+                        btn.classList.add('active', 'bg-pink-600/30', 'border-pink-500', 'text-pink-300');
+                    } else if (selector.includes('lang')) {
+                        btn.classList.add('active', 'bg-purple-600/30', 'border-purple-500', 'text-purple-300');
+                    }
+                    
+                    onSelect(val);
+                });
+            });
+        }
+
+        setupToggleGroup('.tone-btn', (val) => selectedTone = val);
+        setupToggleGroup('.platform-btn', (val) => selectedPlatform = val);
+        setupToggleGroup('.lang-btn', (val) => selectedLanguage = val);
+
+        // File handling
+        browseBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            imageInput.click();
+        });
+
+        cameraBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            cameraInput.click();
+        });
+
+        dropzone.addEventListener('click', () => {
+            if (!selectedImageData) imageInput.click();
+        });
+
+        dropzone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropzone.classList.add('border-amber-500', 'bg-amber-950/20');
+        });
+
+        dropzone.addEventListener('dragleave', () => {
+            dropzone.classList.remove('border-amber-500', 'bg-amber-950/20');
+        });
+
+        dropzone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropzone.classList.remove('border-amber-500', 'bg-amber-950/20');
+            if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                handleFile(e.dataTransfer.files[0]);
+            }
+        });
+
+        imageInput.addEventListener('change', (e) => {
+            if (e.target.files && e.target.files[0]) handleFile(e.target.files[0]);
+        });
+
+        cameraInput.addEventListener('change', (e) => {
+            if (e.target.files && e.target.files[0]) handleFile(e.target.files[0]);
+        });
+
+        function handleFile(file) {
+            if (!file.type.startsWith('image/')) {
+                showToast('कृपया केवल इमेज फाइल चुनें', 'error');
+                return;
+            }
+            if (file.size > 5 * 1024 * 1024) {
+                showToast('फाइल का साइज 5MB से कम होना चाहिए', 'error');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                imagePreview.src = e.target.result;
+                uploadPlaceholder.classList.add('hidden');
+                previewContainer.classList.remove('hidden');
+
+                const fullDataUrl = e.target.result;
+                const matches = fullDataUrl.match(/^data:(image\/[a-zA-Z+]+);base64,(.+)$/);
+                if (matches) {
+                    selectedMimeType = matches[1];
+                    selectedImageData = matches[2];
+                }
+            };
+            reader.readAsDataURL(file);
+        }
+
+        removeImageBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            selectedImageData = null;
+            selectedMimeType = null;
+            imageInput.value = '';
+            cameraInput.value = '';
+            imagePreview.src = '';
+            previewContainer.classList.add('hidden');
+            uploadPlaceholder.classList.remove('hidden');
+        });
+
+        // Copy functionality
+        function copyToClipboard(text, btnElement) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            
+            try {
+                document.execCommand('copy');
+                showToast('कॉपी हो गया!', 'success');
+                if (btnElement) {
+                    const originalHTML = btnElement.innerHTML;
+                    btnElement.innerHTML = '<i class="fa-solid fa-check text-emerald-400"></i> Copied!';
+                    setTimeout(() => btnElement.innerHTML = originalHTML, 2000);
+                }
+            } catch (err) {
+                showToast('कॉपी करने में विफल', 'error');
+            } finally {
+                document.body.removeChild(textarea);
+            }
+        }
+
+        document.addEventListener('click', (e) => {
+            const copyBtn = e.target.closest('.copy-btn');
+            if (copyBtn) {
+                const targetId = copyBtn.getAttribute('data-target');
+                const targetEl = document.getElementById(targetId);
+                if (targetEl) {
+                    copyToClipboard(targetEl.value, copyBtn);
+                }
+            }
+        });
+
+        copyAllBtn.addEventListener('click', () => {
+            const fullContent = `--- VIDEO SCRIPT ---\n${outputScript.value}\n\n--- CAPTION ---\n${outputCaption.value}\n\n--- HASHTAGS ---\n${outputHashtags.value}`;
+            copyToClipboard(fullContent, copyAllBtn);
+        });
+
+        // Quick Tweak Preset Buttons
+        document.querySelectorAll('.tweak-preset-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                customTweakInput.value = btn.getAttribute('data-tweak');
+                generateContent(customTweakInput.value);
+            });
+        });
+
+        regenerateBtn.addEventListener('click', () => {
+            const tweak = customTweakInput.value.trim();
+            generateContent(tweak || 'Rewrite in a fresh, different creative variation');
+        });
+
+        generateBtn.addEventListener('click', () => {
+            generateContent();
+        });
+
+        // Main Generation Logic
+        async function generateContent(tweakInstruction = null) {
+            const userTextPrompt = userPrompt.value.trim();
+
+            if (!selectedImageData && !userTextPrompt && !tweakInstruction) {
+                showToast('कृपया फोटो अपलोड करें या निर्देश लिखें!', 'error');
+                return;
+            }
+
+            outputPlaceholder.classList.add('hidden');
+            resultsArea.classList.add('hidden');
+            regenerationPanel.classList.add('hidden');
+            copyAllBtn.classList.add('hidden');
+            loadingState.classList.remove('hidden');
+
+            const apiKey = apiKeyInput.value.trim() || "";
+            const ai = new GoogleGenAI({ apiKey });
+
+            let promptText = `Generate content based on:
+- Platform: ${selectedPlatform}
+- Tone: ${selectedTone}
+- Language: ${selectedLanguage}`;
+
+            if (userTextPrompt) {
+                promptText += `\n- User Topic/Note: "${userTextPrompt}"`;
+            }
+
+            if (tweakInstruction) {
+                promptText += `\n\nRE-GENERATE MODIFICATION INSTRUCTION: "${tweakInstruction}". Make sure to write this version differently with these requested changes!`;
+            }
+
+            const parts = [{ text: promptText }];
+            if (selectedImageData && selectedMimeType) {
+                parts.push({
+                    inlineData: {
+                        mimeType: selectedMimeType,
+                        data: selectedImageData
+                    }
+                });
+            }
+
+            try {
+                const response = await ai.models.generateContent({
+                    model: 'gemini-3-flash-preview',
+                    contents: [{ role: 'user', parts }],
+                    config: {
+                        responseMimeType: 'application/json',
+                        responseSchema: {
+                            type: 'OBJECT',
+                            properties: {
+                                script: { type: 'STRING', description: 'Time-coded video script with Hook, Visuals, Voiceover, and CTA.' },
+                                caption: { type: 'STRING', description: 'Social media caption with emojis.' },
+                                hashtags: { type: 'ARRAY', items: { type: 'STRING' }, description: '15-20 hashtags.' }
+                            },
+                            propertyOrdering: ['script', 'caption', 'hashtags']
+                        },
+                        systemInstruction: `You are an expert viral content creator for "crazy dot's Content Studio by Pankaj Lohar (X Digital Solution)". Generate engaging Script, Caption, and Hashtags in the requested language.`
+                    }
+                });
+
+                const jsonText = response.text;
+                const parsedData = JSON.parse(jsonText);
+
+                outputScript.value = parsedData.script || '';
+                outputCaption.value = parsedData.caption || '';
+                
+                if (Array.isArray(parsedData.hashtags)) {
+                    outputHashtags.value = parsedData.hashtags.map(tag => tag.startsWith('#') ? tag : `#${tag}`).join(' ');
+                } else {
+                    outputHashtags.value = parsedData.hashtags || '';
+                }
+
+                loadingState.classList.add('hidden');
+                resultsArea.classList.remove('hidden');
+                regenerationPanel.classList.remove('hidden');
+                copyAllBtn.classList.remove('hidden');
+
+                if (tweakInstruction) {
+                    showToast('कंटैंट को नए स्टाइल में री-जनरेट कर दिया गया है!', 'success');
+                } else {
+                    showToast('कंटैंट सफलतापूर्वक जनरेट हो गया!', 'success');
+                }
+
+            } catch (err) {
+                console.error(err);
+                loadingState.classList.add('hidden');
+                outputPlaceholder.classList.remove('hidden');
+                showToast(`त्रुटि: ${err.message || 'कंटैंट जनरेट नहीं हो सका'}`, 'error');
+            }
+        }
+    </script>
+</body>
+</html>
+```

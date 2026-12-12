@@ -1,0 +1,114 @@
+{
+  "entities": {
+    "ContentHistoryItem": {
+      "title": "ContentHistoryItem",
+      "description": "A generated 9:16 social media video script, scene-by-scene parts, caption, hashtags, and thumbnail concept saved by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who owns this history item.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "prompt": {
+          "type": "string",
+          "description": "Topic or prompt entered by the user.",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "tone": {
+          "type": "string",
+          "description": "Selected content tone.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "platform": {
+          "type": "string",
+          "description": "Target 9:16 social platform.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "language": {
+          "type": "string",
+          "description": "Selected script language (Hindi or English).",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "scriptMode": {
+          "type": "string",
+          "description": "Selected clip format mode.",
+          "enum": ["10s-parts", "8s-parts", "single-8s"]
+        },
+        "content": {
+          "type": "object",
+          "description": "Generated structured content object including parts array, script, caption, hashtags, thumbnailIdea, totalDurationLabel, and visualStyleLock."
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the content was saved."
+        }
+      },
+      "required": ["userId", "prompt", "tone", "platform", "language", "content", "timestamp"]
+    },
+    "UserPreferences": {
+      "title": "UserPreferences",
+      "description": "Per-user workspace preferences synced across devices, including saved NotebookLM link and default studio settings.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "notebookUrl": {
+          "type": "string",
+          "description": "User's linked Google NotebookLM notebook URL.",
+          "minLength": 10,
+          "maxLength": 500,
+          "pattern": "^https://.*$"
+        },
+        "defaultPlatform": {
+          "type": "string",
+          "description": "Last used platform selection.",
+          "maxLength": 100
+        },
+        "defaultTone": {
+          "type": "string",
+          "description": "Last used tone selection.",
+          "maxLength": 100
+        },
+        "defaultLanguage": {
+          "type": "string",
+          "description": "Last used language selection.",
+          "maxLength": 100
+        },
+        "defaultScriptMode": {
+          "type": "string",
+          "description": "Last used clip mode.",
+          "enum": ["10s-parts", "8s-parts", "single-8s"]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last preference update."
+        }
+      },
+      "required": ["userId", "notebookUrl", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/content_history/{historyId}": {
+      "schema": { "$ref": "#/entities/ContentHistoryItem" },
+      "description": "Stores each user's generated content history items, isolated strictly by userId."
+    },
+    "/user_preferences/{userId}": {
+      "schema": { "$ref": "#/entities/UserPreferences" },
+      "description": "Stores each user's personal NotebookLM link and default Content Studio settings, keyed by userId."
+    }
+  }
+}
